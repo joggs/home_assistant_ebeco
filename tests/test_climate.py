@@ -1,5 +1,8 @@
 """The climate entity: attributes and the three write actions."""
 
+from datetime import timedelta
+
+import pytest
 from homeassistant.components.climate import (
     ATTR_HVAC_ACTION,
     ATTR_PRESET_MODE,
@@ -13,8 +16,9 @@ from homeassistant.components.climate import (
     HVACMode,
 )
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from .conftest import TOKEN_URL, UPDATE_URL, entity_id, register_api
+from .conftest import DEVICE_URL, TOKEN_URL, UPDATE_URL, entity_id, register_api
 
 
 def _puts(mock_api):
@@ -135,6 +139,56 @@ async def test_set_preset_mode(hass, setup_integration, mock_api):
     await hass.async_block_till_done()
 
     assert _puts(mock_api) == [{"id": "1118", "selectedProgram": "Home"}]
+    assert hass.states.get(eid).attributes[ATTR_PRESET_MODE] == "Home"
+
+
+@pytest.mark.parametrize(
+    ("program", "preset"),
+    [
+        ("Manual", "Manual"),
+        ("Week", "Home"),
+        ("Home", "Home"),
+        ("Program", "Home"),
+        ("Timer", "Timer"),
+    ],
+)
+async def test_preset_mode_from_api_program(
+    hass, config_entry, mock_api, device_data, no_sleep_ha, program, preset
+):
+    """Issue #60: the API reports the week program as "Week", which is not one
+    of the presets. "Home" and "Program" are its aliases in Ebeco's API docs."""
+    device_data["selectedProgram"] = program
+    register_api(mock_api, device_data)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    attrs = hass.states.get(entity_id(hass, "climate", "1118")).attributes
+    assert attrs[ATTR_PRESET_MODE] == preset
+    assert attrs[ATTR_PRESET_MODE] in attrs["preset_modes"]
+
+
+async def test_home_preset_stays_home_when_api_answers_week(
+    hass, setup_integration, mock_api, device_data, freezer
+):
+    """Issue #60, as seen on a real EB-Therm: after setting "Home" the next
+    poll returns selectedProgram "Week"; the preset must stay "Home"."""
+    eid = entity_id(hass, "climate", "1118")
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        SERVICE_SET_PRESET_MODE,
+        {ATTR_ENTITY_ID: eid, ATTR_PRESET_MODE: "Home"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert _puts(mock_api) == [{"id": "1118", "selectedProgram": "Home"}]
+
+    device_data["selectedProgram"] = "Week"
+    register_api(mock_api, device_data)
+    freezer.tick(timedelta(minutes=1, seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert [u for m, u, *_ in mock_api.mock_calls if str(u) == DEVICE_URL]
     assert hass.states.get(eid).attributes[ATTR_PRESET_MODE] == "Home"
 
 

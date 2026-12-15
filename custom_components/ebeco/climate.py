@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
+    API_WEEK_PROGRAMS,
     DOMAIN as EBECO_DOMAIN,
     CONF_POWER_CONTROL,
     MAIN_SENSOR,
@@ -177,8 +178,15 @@ class EbecoClimateDevice(EbecoEntity, ClimateEntity):
 
     @property
     def preset_mode(self):
-        """Return preset mode."""
-        return self._device["selectedProgram"]
+        """Return preset mode.
+
+        The API reports the week program as "Week" although the integration
+        writes "Home" (an alias the API accepts); both mean the "Home" preset.
+        """
+        program = self._device["selectedProgram"]
+        if program in API_WEEK_PROGRAMS:
+            return PRESET_WEEK
+        return program
 
     @property
     def preset_modes(self):
