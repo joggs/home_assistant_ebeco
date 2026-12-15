@@ -3,14 +3,30 @@ name: Tests
 on:
   push:
   pull_request:
+  # The day after Home Assistant's Wednesday release and beta, so a new
+  # Home Assistant is tested even when nothing in this repository changes.
+  schedule:
+    - cron: "0 6 * * 4"
+  workflow_dispatch:
 
 jobs:
   pytest:
+    name: pytest (${{ matrix.channel }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # stable: the newest Home Assistant release. beta: the newest beta,
+        # or the same release as stable when no newer beta is out.
+        channel: [stable, beta]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - run: pip install -r requirements.test.txt
+      - name: Find the newest Home Assistant ${{ matrix.channel }}
+        id: ha
+        run: echo "version=$(python tests/latest_ha.py ${{ matrix.channel }})" >> "$GITHUB_OUTPUT"
+      - name: Install pytest-homeassistant ${{ steps.ha.outputs.version }}
+        run: pip install -r requirements.test.txt "pytest-homeassistant==${{ steps.ha.outputs.version }}"
       - run: python -m pytest tests -q

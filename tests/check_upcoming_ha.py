@@ -9,8 +9,9 @@ Deprecations of entity properties (like the climate native_* rename in
 Home Assistant 2026.11) are reported when the class is created, so importing
 the platforms is enough to see them; no running Home Assistant and no Ebeco
 account is needed. Exits 1 on an import error or on any deprecation report
-that mentions ebeco. The pytest suite can't run inside the image because
-pytest-homeassistant-custom-component pins the previous Home Assistant.
+that mentions ebeco. The full pytest suite runs against the newest release
+and beta in the Tests workflow; the dev image has no matching
+pytest-homeassistant on PyPI, so for dev this import check is what runs.
 """
 
 import importlib

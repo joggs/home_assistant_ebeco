@@ -113,7 +113,10 @@ python -m pytest tests
 It covers the API client against a fake server (errors, timeouts, rate limiting, logins)
 and the integration in a Home Assistant test core with the API mocked (set-up, polling,
 unavailable/recovery, climate services, sensors, config flow). GitHub Actions runs it on
-every push and pull request, together with hassfest and the HACS validation. A separate
+every push and pull request and once a week, against both the newest Home Assistant release
+and the newest beta, together with hassfest and the HACS validation. The test package,
+`pytest-homeassistant`, is published by Home Assistant with each release, and the workflow
+fails if it is missing for the newest release instead of testing an older one. A separate
 workflow imports the integration in Home Assistant's beta and dev images every week, so
 changes in upcoming releases are caught before they reach users.
 

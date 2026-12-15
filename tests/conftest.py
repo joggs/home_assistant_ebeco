@@ -2,7 +2,9 @@
 
 test_data_handler.py loads the API client straight from its file, so those
 tests also run without Home Assistant. The other test modules use the
-pytest-homeassistant-custom-component plugin (hass, aioclient_mock, freezer).
+pytest-homeassistant plugin that Home Assistant publishes with each release
+(hass, aioclient_mock, freezer). It enables custom integrations by default and
+finds custom_components/ebeco through pytest.ini's pythonpath.
 """
 
 import asyncio
@@ -14,13 +16,6 @@ import pytest
 from aiohttp import web
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-
-# pytest-homeassistant-custom-component imports its own `custom_components`
-# package before this file runs; add ours so Home Assistant can find `ebeco`.
-import custom_components  # noqa: E402
-
-if str(REPO_ROOT / "custom_components") not in custom_components.__path__:
-    custom_components.__path__.insert(0, str(REPO_ROOT / "custom_components"))
 
 # EBECO_DATA_HANDLER=/path/to/data_handler.py runs the suite against another
 # copy of the client, e.g. an older release, to check what the tests catch.
@@ -171,11 +166,6 @@ DEVICES_URL = f"{API_URL}/services/app/Devices/GetUserDevices/"
 UPDATE_URL = f"{API_URL}/services/app/Devices/UpdateUserDevice"
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Let the hass fixture load custom_components/ebeco."""
-
-
 @pytest.fixture
 def device_data():
     return dict(FakeEbeco.DEVICE)
@@ -199,7 +189,7 @@ def mock_api(aioclient_mock, device_data):
 
 @pytest.fixture
 def config_entry(hass):
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain="ebeco",
